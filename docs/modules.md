@@ -130,7 +130,7 @@ platform → capture ──Frame ring──▶ session main loop ──▶ decod
 ## 4. Module contracts
 
 ### platform  (v3, layer 0) — frozen for step 1; v3 (DC-27, desktop test seam only)
-- **Purpose:** the hardware boundary. Desktop (`vcan0`) and Beacon implementations; tests use the desktop one with a fault plan.
+- **Purpose:** the hardware boundary. Desktop (`vcan0`), Raspberry Pi (`pi.py`, the bench logger from DC-30) and Beacon implementations; tests use the desktop one with a fault plan.
 - **Interface:** `open_can(listen_only: bool) -> socket`; `bitrate_check() -> int | None`; `set_light(pattern: str)` ("steady" | "slow" | "fast" | "off"); `now() -> ClockReading`; `rtc_ok() -> bool`; `on_wake() -> (wake_mono, ready_mono)`; `watchdog_kick()`; `paths() -> Paths` (card, flash, keys; `Paths` is defined in `platform/interface.py`, DC-6); `fault(op: str)` (v2, DC-5), called by layer 1 modules just before each operation in `FAULT_OPS` (`can_recv`, `can_send`, `card_write`, `card_sync`, `flash_write`); it raises a planned fault on the desktop and does nothing on hardware.
 - **Time:** `now()` reports `rtc` when the real-time clock is valid, otherwise `elapsed` with no wall time; only `clock` reports `vehicle`, from its own offset (DC-6).
 - **CAN input:** raw SocketCAN by default; `python-can` only as an optional extra inside this layer (X22).
