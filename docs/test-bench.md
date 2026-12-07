@@ -10,6 +10,69 @@ The bench is used for:
 
 Nothing that transmits is run on a truck until step 8 has passed on the bench.
 
+## The bench as built (December 2026, DC-30)
+
+The bench was rebuilt in December 2026. The logger is now a **Raspberry Pi 4**, and the one Beacon on the bench is the **witness and device stand-in** (DC-30). The rest of this page (equipment, rules, safety, evidence) still applies; where it says Beacon 1, read the Pi, and where it says Beacon 2, read the Beacon.
+
+### What is on the bus
+
+Two NMEA 2000 backbones, linked into **one bus** at 250 kbit/s. Termination is at the two ends of the linked bus only, and was checked as adequate when the bench was built (record the measured resistance with each run).
+
+| Node | Where | Role | Source address seen |
+| --- | --- | --- | --- |
+| Engine ECM | Backbone A | Baseline vehicle ECU. Its power is switched from its own bench supply, which is how key-off and wake are made | `0x00`, and `0x0F` (engine retarder, broadcast by the ECM itself) |
+| Beacon, channel CAN0 | Backbone A | **Witness**: records everything with `candump`, independently of the logger | none (listen) |
+| Beacon, channel CAN1 | Backbone A | **Device stand-in**: sends address claims, requests, DM reads, contests and flagged control PGNs with `cansend` and `cangen` | chosen per test (for example `0xF9`) |
+| NOx sensors SNS141B and 5WK96741B | Backbone B, on one drop | Baseline aftertreatment devices, powered from the backbone | `0x52` (aftertreatment 1 outlet); the second sensor has not been seen yet |
+| Raspberry Pi 4, `can1` (PEAK PCAN-USB) | Backbone A | **The logger** (unit under test) | 247 down, by its own claim |
+| Raspberry Pi 4, `can0` (USB-CAN adapter) | Backbone B | Spare recorder, and the bus-error source for the NP-18 tests (set to the wrong bit rate and send a few frames) | none |
+
+```
+  backbone A                                              backbone B
+  [T]──┬─────────┬───────────┬───────────┬──────────┐  ┌──────┬──────────────┬─────────[T]
+       │         │           │           │          └──┘      │              │
+   Engine ECM  Beacon      Beacon      Pi can1         NOx sensors       Pi can0
+   (00, 0F)    CAN0        CAN1        (PEAK,          SNS141B and       (USB-CAN,
+               witness     stand-in     the logger)    5WK96741B,        spare and
+                                                       one drop (52)     error source)
+
+   ECM supply ── engine ECM only (switched for key-off and wake)
+   Beacon supply, Pi supply ── independent of the ECM supply
+   daily-server eth1 (192.168.1.1) ── bench network ── Pi and Beacon (SSH)
+```
+
+### Bringing the interfaces up
+
+On the Pi, the logger sets its own interface's mode (DC-30); set the bit rate once before starting it:
+
+```bash
+sudo ip link set can1 down
+sudo ip link set can1 type can bitrate 250000 restart-ms 0
+sudo ip link set can1 up
+python -m j1939logger.main --platform pi --interface can1 --bitrate 250000 \
+    --root /var/lib/j1939logger --config docs/examples/cfg-v3.json --socket /run/j1939logger/cmd.sock
+```
+
+The logger needs root to switch listen-only on and off (`ip link`); run it as root or from the systemd service. On the Beacon, bring both channels up at the same bit rate with termination off, then `candump -L can0 > witness_<test>_<date>.log` for the witness.
+
+### Baseline traffic seen on 2026-12-05
+
+All of it is J1939 at 250 kbit/s. From `0x00`: EEC1, EEC2, EEC3, CCVS1, PTO, Vehicle Distance, ET2, LFE and VEP1, and DM1 every second as a BAM (78 bytes, 19 active fault codes). Most values are `FE` (error), engine speed included; ECU temperature reads about 27 °C, EGR temperature about −40 °C (sensor open) and battery about 12.2 V. This is a bench ECM with its sensors unplugged, not a fault in the logger. From `0x0F`: a multi-packet transfer (likely its own DM1). From `0x52`: PGN 64783 (not yet decoded). Record the NAMEs from an address-claim request before training, since this is the baseline the logger learns.
+
+### Working remotely
+
+The Pi and the Beacon are reached over SSH through daily-server (`ssh -J <user>@daily-server pi@<pi-address>`; off campus this probably needs the CSU VPN). Run long tests inside `tmux` on the Pi so a dropped connection does not stop them. Do not run the hardening step (STS-20) remotely: it turns off Wi-Fi and Bluetooth.
+
+| Can be done over SSH | Needs someone at the bench |
+| --- | --- |
+| A1 bit rate (set each rate first, DC-30), A2 listen-only then normal, A3 transmit guard with the Beacon as witness and contender, A4 load with `cangen` from the Beacon, NP-18 bus errors from the Pi's spare adapter, training and detection runs, `j1939ctl`, retrieval, the watchdog half of A8 (`kill -STOP` the logger) | A5 power loss and brownout, A6 wake and ready time, real key-off and wake (switching the ECM supply), the light half of A8 (or a camera on the LED), photos for the evidence, recovering a Pi that no longer answers |
+
+### Still open about this bench
+
+- The second NOx sensor has not been seen on the bus. Both may claim `0x52`, or it may be quiet or under-powered (check its supply rating against the backbone voltage). An address-claim request (`cansend <if> 18EAFFF9#00EE00`) answers this.
+- The Pi's address on the bench network, and whether it answers from daily-server.
+- A7 (real-time clock across power loss) is a gap unless an RTC module is fitted to the Pi (DC-30).
+
 ## Two ways to build it
 
 | | Full rig | Minimum acceptance setup (decision X20) |

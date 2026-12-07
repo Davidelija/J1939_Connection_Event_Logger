@@ -17,6 +17,8 @@ These are examples to evaluate against PLT-1 to PLT-8, not tested recommendation
 
 **Backup platform for this project** (decision X21): if the Beacon fails the build step 2a go/no-go on SocketCAN or listen-only, the team switches to a Linux single-board computer with a CAN interface that has a mainline SocketCAN driver and a battery-backed RTC, from the bench and development class above. It is bought only if needed; the logger stays on SocketCAN either way.
 
+**Bench platform from DC-30:** a Raspberry Pi 4 with a PEAK PCAN-USB adapter is the logger on the bench, chosen for schedule before step 2a was run. Its implementation is `platform/pi.py` (`python -m j1939logger.main --platform pi --interface can1`); its known limitations (no bit-rate search, no RTC without a module) are listed in DC-30.
+
 ## 3. Implement the platform interface
 
 Copy `platform/desktop.py` (the vcan reference) or `platform/beacon.py` and implement each function for your hardware.
