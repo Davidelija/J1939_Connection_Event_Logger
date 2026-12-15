@@ -3,13 +3,15 @@
 Loads the newest config and inventory saved on the card (validated by
 ``config``); on a card that has none, ``--config`` and ``--inventory`` seed it
 (the first install, the demo and tests). Runs a ``Session`` on the desktop
-platform, with the command socket when ``--socket`` is given (``cmdserver``,
+platform, or on the Raspberry Pi platform with ``--platform pi`` (DC-30),
+with the command socket when ``--socket`` is given (``cmdserver``,
 STS-23), until interrupted. A corrupt config stops the logger (exit 2); a
 corrupt inventory runs it untrained with a high fault (STS-19). An operator
 ``restart`` ends with exit code 75 so systemd starts it again (STS-11).
 
     python -m j1939logger.main [--config cfg-v3.json] [--inventory inv-v2.json]
         [--interface vcan0] [--root DIR] [--socket PATH]
+        [--platform desktop|pi] [--bitrate 250000]
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from j1939logger.config import (
     validate_inventory,
 )
 from j1939logger.platform.desktop import DesktopPlatform
+from j1939logger.platform.pi import PiPlatform
 from j1939logger.session import Session
 from j1939logger.store import Store
 
@@ -76,9 +79,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--interface", default="vcan0")
     ap.add_argument("--root", type=Path, help="folder for card, flash and keys (desktop)")
     ap.add_argument("--socket", type=Path, help="command socket (cmdserver, STS-23)")
+    ap.add_argument(
+        "--platform", choices=("desktop", "pi"), default="desktop",
+        help="desktop (vcan0, tests) or pi (Raspberry Pi on real SocketCAN, DC-30)",
+    )  # fmt: skip
+    ap.add_argument(
+        "--bitrate", type=int, default=250000,
+        help="pi: bit rate set on the interface when the mode changes (DC-30)",
+    )  # fmt: skip
     args = ap.parse_args(argv)
 
-    platform = DesktopPlatform(interface=args.interface, root=args.root)
+    platform: DesktopPlatform
+    if args.platform == "pi":
+        platform = PiPlatform(interface=args.interface, bitrate=args.bitrate, root=args.root)
+    else:
+        platform = DesktopPlatform(interface=args.interface, root=args.root)
     store = Store(platform)
     try:
         cfg_data = _newest(store, "config")

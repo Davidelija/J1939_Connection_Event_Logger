@@ -29,7 +29,7 @@ flowchart TB
     capture["capture ✅"]; clock["clock ✅"]; eventlog["eventlog ✅"]; transmit["transmit ✅"]; store["store ✅"]; rawcap["rawcap ✅"]
   end
   subgraph L0["0 · Hardware"]
-    interface["platform/interface ✅"]; desktop["platform/desktop ✅"]; beacon["platform/beacon ⬜"]
+    interface["platform/interface ✅"]; desktop["platform/desktop ✅"]; pi["platform/pi ✅"]; beacon["platform/beacon ⬜"]
   end
   types["types ✅ (shared by all)"]
   L5 --> L4 --> L3 --> L2 --> L1 --> L0 --> types
@@ -42,6 +42,7 @@ flowchart TB
 | `types.py` | shared | The shared data types every module passes around (frames, J1939 messages, NAMEs, clock readings, records, connections, transmit requests, the platform error) and the allowed-value lists from the requirements. | 1 | ✅ |
 | `platform/interface.py` | 0 | The hardware boundary: the nine functions any hardware must provide (open the CAN socket, check the bit rate, set the light, read the time, RTC state, wake times, watchdog kick, storage paths, fault hook). | 1 | ✅ |
 | `platform/desktop.py` | 0 | The `vcan0` implementation used by every test, with `FakeClock` (tests move time) and a fault plan that injects 12 kinds of error at set times. | 1 | ✅ |
+| `platform/pi.py` | 0 | The Raspberry Pi implementation used as the bench logger (DC-30): sets listen-only on the CAN controller with `ip link`, confirms the bit rate from clean frames, drives the activity LED and notifies the systemd watchdog. | 8 | ✅ |
 | `platform/beacon.py` | 0 | The DG Beacon implementation of the same interface. | 8 | ⬜ |
 | `capture.py` | 1 | The only CAN receiver: a thread that reads frames with kernel timestamps into a queue and a 12 s ring, and counts frames and kernel drops. Gives `transmit` alone a send handle on its socket, so the logger's own frames come back marked (v2). | 1, 3 | ✅ |
 | `clock.py` | 1 | The only source of time: real-time clock, else vehicle time as an offset, else time since wake; turns frame times into record times, vehicle times and seconds since wake (v2); logs the first vehicle time and clock skew. | 1–2 | ✅ |
