@@ -50,7 +50,7 @@ sudo ip link set can1 down
 sudo ip link set can1 type can bitrate 250000 restart-ms 0
 sudo ip link set can1 up
 python -m j1939logger.main --platform pi --interface can1 --bitrate 250000 \
-    --root /var/lib/j1939logger --config docs/examples/cfg-v3.json --socket /run/j1939logger/cmd.sock
+    --root /var/lib/j1939logger --config docs/examples/cfg-v3.json --socket /run/j1939-logger/cmd.sock
 ```
 
 The logger needs root to switch listen-only on and off (`ip link`); run it as root or from the systemd service. On the Beacon, bring both channels up at the same bit rate with termination off, then `candump -L can0 > witness_<test>_<date>.log` for the witness.
